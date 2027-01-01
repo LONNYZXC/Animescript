@@ -1890,6 +1890,7 @@ APL.Builders["Farm"] = function(shared)
         local counters = shared.State.DayCounters
         local fights = cfg.Farm.WorldBossFights
         local done = 0
+        local noFight = 0
         for i = 1, fights do
             if paused() or shared.State.Stopped then
                 break
@@ -1900,12 +1901,23 @@ APL.Builders["Farm"] = function(shared)
                 cooldowns.WorldBoss = tick() + 600
                 break
             end
-            done = done + 1
-            counters.WorldBoss = (counters.WorldBoss or 0) + 1
-            if ui then
-                ui.IncCounter("WorldBoss")
+            -- даём серверу 3 с на старт боя; если маркер не появился - босса нет
+            anti.Wait(3)
+            if not battleActive() then
+                noFight = noFight + 1
+                if noFight >= 2 then
+                    logger.Info("Farm", "мировой босс не срабатывает - кулдаун 10 мин (босс мёртв?)")
+                    cooldowns.WorldBoss = tick() + 600
+                    break
+                end
+            else
+                WaitForEndOfBattle(120)
+                done = done + 1
+                counters.WorldBoss = (counters.WorldBoss or 0) + 1
+                if ui then
+                    ui.IncCounter("WorldBoss")
+                end
             end
-            WaitForEndOfBattle(120)
         end
         if done > 0 then
             logger.Info("Farm", "мировой босс: " .. done .. " боёв")
@@ -2532,23 +2544,29 @@ local lp = Players.LocalPlayer or Players:GetPlayers()[1]
 -- ================= UTIL (общие функции, доступны всем модулям) =================
 
 function APL.Util.findRemote(patterns)
-    -- поиск RemoteEvent/RemoteFunction в ReplicatedStorage по ключевым словам
+    -- поиск RemoteEvent/RemoteFunction в ReplicatedStorage по ключевым словам.
+    -- Сначала точное совпадение имени (иначе "Story" ловит "Exchange/History",
+    -- а "Quest" ловит "LiveRequest" из аналитики), потом поиск подстрокой.
     local rs = game:GetService("ReplicatedStorage")
-    for _, pat in ipairs(patterns) do
-        local ok, found = pcall(function()
-            for _, inst in ipairs(rs:GetDescendants()) do
-                if (inst.ClassName == "RemoteEvent" or inst.ClassName == "RemoteFunction")
-                    and inst.Name:lower():find(pat:lower(), 1, true) then
-                    return inst
+    local function scan(exact)
+        for _, pat in ipairs(patterns) do
+            local ok, found = pcall(function()
+                for _, inst in ipairs(rs:GetDescendants()) do
+                    if (inst.ClassName == "RemoteEvent" or inst.ClassName == "RemoteFunction")
+                        and ((exact and inst.Name == pat)
+                            or (not exact and inst.Name:lower():find(pat:lower(), 1, true))) then
+                        return inst
+                    end
                 end
+                return nil
+            end)
+            if ok and found then
+                return found
             end
-            return nil
-        end)
-        if ok and found then
-            return found
         end
+        return nil
     end
-    return nil
+    return scan(true) or scan(false)
 end
 
 function APL.Util.deepCopy(t)
