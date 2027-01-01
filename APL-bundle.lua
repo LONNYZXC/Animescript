@@ -226,6 +226,14 @@ APL.Builders["Config"] = function(shared)
         local data = shared.Util.deepCopy(DEFAULTS)
         shared.Util.deepMerge(data, USER)
 
+        -- внешний конфиг из лоадера: getgenv().APL_CONFIG = { ... } (см. README/лоадер)
+        -- перекрывает и USER, и DEFAULTS; удобно править настройки, не трогая бандл.
+        local ext = (typeof(getgenv) == "function") and getgenv().APL_CONFIG
+        if type(ext) == "table" then
+            shared.Util.deepMerge(data, ext)
+            shared.Logger.Info("Config", "подключён внешний getgenv().APL_CONFIG")
+        end
+
         local fixes = {}
 
         -- имя аккаунта
@@ -2612,6 +2620,7 @@ if not APL.Logger or not APL.ConfigModule then
 end
 
 APL.Logger.Init(lp.Name)
+G.APL_BOOTED = true -- лоадер по этому флагу не делает рестарт-телепорт
 
 if not APL.ConfigModule.Init(lp.Name) then
     APL.Logger.Error("Main", "конфиг не собрался — стоп")
