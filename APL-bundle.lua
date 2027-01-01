@@ -130,7 +130,7 @@ APL.Builders["Config"] = function(shared)
             RequeueOnTeleport = true, -- перезапуск после серверных телепортов (файлы должны лежать в APL/)
         },
         AntiDetect = {
-            BattleSpeed = 10,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
+            BattleSpeed = 3,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
             ClickJitter = { Min = 80, Max = 350 }, -- разброс (мс) перед каждым fire*-вызовом
             TeleportStep = 12,                    -- studs за один шаг телепорта (рандомизируется 10-16)
             RandomizePerAccount = true,           -- у каждого аккаунта свои speed/лимиты/порядок
@@ -441,7 +441,7 @@ APL.Builders["AntiDetect"] = function(shared)
         if not cfgData.AntiDetect.RandomizePerAccount then
             return
         end
-        -- BattleSpeed 2-3: то, что не палится
+        -- BattleSpeed: если задано >3, используем как есть (без рандома)
         local speed = cfgData.AntiDetect.BattleSpeed
         if speed <= 3 then
             speed = r:NextInteger(2, 3)
@@ -1793,12 +1793,22 @@ APL.Builders["Farm"] = function(shared)
                 local ok = anti.SafeFire(remotes.speed, 10)
                 logger.Info("Farm", "тест скорости: результат " .. tostring(ok))
 
-                -- второй тест: без аргументов
-                logger.Info("Farm", "тест скорости 2: отправка без аргументов")
-                local ok2 = anti.SafeFire(remotes.speed)
-                logger.Info("Farm", "тест скорости 2: результат " .. tostring(ok2))
+                -- проверка ответа: читаем текущую скорость через InvokeServer
+                local ok2, current = pcall(function()
+                    return remotes.speed:InvokeServer()
+                end)
+                logger.Info("Farm", "тест скорости: текущая скорость = " .. tostring(current))
             else
                 logger.Warn("Farm", "remote для скорости НЕ НАЙДЕН")
+            end
+        end)
+        -- тест Setting: игра может ставить скорость через событие настроек
+        pcall(function()
+            local setting = findRemote({ "Setting" })
+            if setting then
+                logger.Info("Farm", "тест Setting: remote найден, отправка {BattleSpeed=10}")
+                local ok = anti.SafeFire(setting, { BattleSpeed = 10 })
+                logger.Info("Farm", "тест Setting: результат " .. tostring(ok))
             end
         end)
     end
