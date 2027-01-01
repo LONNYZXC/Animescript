@@ -90,7 +90,6 @@ APL.Builders["Logger"] = function(shared)
     return Logger
 end
 
-
 -- MODULE: Config
 -- Вся настройка в одном месте: USER (править тебе) + DEFAULTS (дефолты).
 -- Config.Init проверяет диапазоны и подставляет безопасные значения.
@@ -141,14 +140,14 @@ APL.Builders["Config"] = function(shared)
         Farm = {
             WorldBossFights = 50,     -- боёв мирового босса подряд (рандомизируется 40-50)
             RaidLimit = 500,          -- лимит рейдов на день (рандомизируется 400-500)
-            RaidDifficulty = "ABYSS", -- сложность рейдов
-            BossPriority = { "Arsenal Horror", "Siege Golem", "Twin Devils" }, -- порядок рандомизируется
+            RaidDifficulty = "Normal", -- Normal | Nightmare | Abyss; ивент Krampus: Blizzard
+            BossPriority = { "Owl Empress", "Siege Golem", "Gun Devil" }, -- порядок рандомизируется
             UnitPriority = {},        -- приоритет юнитов в бою; пусто = лучшие по уровню
             InfiniteLoop = true,      -- возвращаться в бесконечный режим
-            ResetAtWave = 5,          -- ресет бесконечного на волне (рандомизируется 3-7)
+            ResetAtWave = 5,          -- босс каждую 5-ю волну; ресет на боссе (рандомизируется 3-7)
             FallbackStage = "13-5",  -- стадия-фолбэк "мир-стадия"
             FightsPerStage = 20,     -- боёв в одной пачке режима, потом пересбор очереди
-            CollectDrops = true,     -- собирать лут с земли после боёв
+            CollectDrops = false,    -- физического персонажа нет: лут начисляется сам
         },
         Party = {
             Host = true,        -- Main хостит пати
@@ -159,13 +158,13 @@ APL.Builders["Config"] = function(shared)
             LevelEvenly = true, -- не обгонять собратьев-альтов больше чем на 2 уровня
         },
         Evolve = {
-            AutoEvolve = true,      -- авто-эволюция юнитов
-            CraftMedals = true,     -- переработка в медали
-            KeepGems = 0,           -- резерв гемов при крафте
-            KeepOre = 0,            -- резерв руды при крафте
-            StarUp = true,          -- авто-звёзды
-            BondAll = true,         -- авто-бонды
-            BondLevel = 10,         -- целевой уровень бонда
+            AutoEvolve = true,      -- Awakening: пробуждение героя на 60 ур. (гемы/камни)
+            CraftMedals = false,    -- медали устарели в Update 5 (Awakening Stones вместо них)
+            KeepGems = 0,           -- резерв гемов: awakening Legendary стоит 10 000
+            KeepOre = 0,            -- резерв руды (гир улучшается за руду)
+            StarUp = true,          -- grades: дубликаты дают +8% HP/ATK, до 5 степеней
+            BondAll = false,        -- бондов в игре нет
+            BondLevel = 10,         -- целевой уровень бонда (не используется)
             AutoUpgradeGear = true, -- апгрейд гира
             GearSortBy = "Power",   -- сортировка гира
             GearStat = "atk",       -- приоритетная стата гира
@@ -179,6 +178,13 @@ APL.Builders["Config"] = function(shared)
         Daily = {
             AutoClaim = true,    -- ежедневные награды
             AutoMissions = true, -- миссии
+            AutoRedeem = true,  -- авто-редим кодов из Codes (одноразовые)
+            Codes = {
+                "MASKSANDREAPERS", -- 100K гемов + 1 500 Awakening Stones
+                "MERRYCHRISTMAS",  -- 250K гемов + 25K руды + 2 500 жетонов (25 ур.)
+                "PIXELMAS",        -- 50K гемов (25 ур.)
+                "CONTRACTQUEEN",   -- 50K гемов (25 ур.)
+            },
         },
         Trade = {
             ReceiverLevel = 25,      -- требование игры для трейда
@@ -315,15 +321,15 @@ APL.Builders["Config"] = function(shared)
 
         -- строки
         if not isNonEmptyString(data.Farm.RaidDifficulty) then
-            data.Farm.RaidDifficulty = "ABYSS"
-            fixes[#fixes + 1] = "Farm.RaidDifficulty -> ABYSS"
+            data.Farm.RaidDifficulty = "Normal"
+            fixes[#fixes + 1] = "Farm.RaidDifficulty -> Normal"
         end
         if not isNonEmptyString(data.Farm.FallbackStage) or not data.Farm.FallbackStage:match("^%d+%-%d+$") then
             data.Farm.FallbackStage = "13-5"
             fixes[#fixes + 1] = "Farm.FallbackStage -> 13-5"
         end
         if type(data.Farm.BossPriority) ~= "table" or #data.Farm.BossPriority == 0 then
-            data.Farm.BossPriority = { "Arsenal Horror", "Siege Golem", "Twin Devils" }
+            data.Farm.BossPriority = { "Owl Empress", "Siege Golem", "Gun Devil" }
             fixes[#fixes + 1] = "Farm.BossPriority -> дефолт"
         end
         if data.Executor.NetMode ~= "Log" and data.Executor.NetMode ~= "Silent" and data.Executor.NetMode ~= "Off" then
@@ -338,6 +344,10 @@ APL.Builders["Config"] = function(shared)
             data.Patch.DropKeywords = { "Gem", "Loot", "Drop", "Chest", "Coin" }
             fixes[#fixes + 1] = "Patch.DropKeywords -> дефолт"
         end
+        if data.Daily.AutoRedeem and type(data.Daily.Codes) ~= "table" then
+            data.Daily.Codes = {}
+            fixes[#fixes + 1] = "Daily.Codes -> {} (не таблица)"
+        end
 
         Config.Data = data
         if #fixes > 0 then
@@ -351,7 +361,6 @@ APL.Builders["Config"] = function(shared)
 
     return Config
 end
-
 
 -- MODULE: AntiDetect
 -- Слой маскировки: хуки identifyexecutor/http, джиттер, телепорт шагами,
@@ -748,7 +757,6 @@ APL.Builders["AntiDetect"] = function(shared)
     return AntiDetect
 end
 
-
 -- MODULE: UI
 -- Минимальный оверлей: статус, счётчики (бои / рейды / гемы), кнопка паузы.
 
@@ -952,7 +960,6 @@ APL.Builders["UI"] = function(shared)
 
     return UI
 end
-
 
 -- MODULE: Party
 -- Хостинг пати, автоджойн, распределение опыта, контроль отставания.
@@ -1196,9 +1203,9 @@ APL.Builders["Party"] = function(shared)
     return Party
 end
 
-
 -- MODULE: Evolve
--- Эволюция, звёзды, бонды, переработка в медали, апгрейд гира.
+-- Awakening (пробуждение героя на 60 ур.), grades (дубликаты), апгрейд гира.
+-- Бонды и медали в игре отсутствуют (Update 5): соответствующие remote ищутся и молча пропускаются.
 
 local G = (typeof(getgenv) == "function" and getgenv()) or _G
 local APL = G.APL or {}
@@ -1226,7 +1233,7 @@ APL.Builders["Evolve"] = function(shared)
             local obj = game
             if path == "auto" or not path or path == "" then
                 local rs = game:GetService("ReplicatedStorage")
-                local candidates = { "Units", "PlayerData", "Profiles", "Inventory" }
+                local candidates = { "Units", "PlayerData", "Profiles", "Inventory", "Heroes" }
                 for _, name in ipairs(candidates) do
                     local inst = rs:FindFirstChild(name)
                     if inst then
@@ -1247,6 +1254,7 @@ APL.Builders["Evolve"] = function(shared)
         if not container then
             return {}
         end
+
         local units = {}
         pcall(function()
             if container:IsA("Folder") then
@@ -1266,7 +1274,7 @@ APL.Builders["Evolve"] = function(shared)
         return units
     end
 
-    -- Виртуальный уровень юнита: атрибут или свойство.
+    -- Уровень юнита: атрибут или свойство.
     local function unitLevel(unit)
         local v = 1
         pcall(function()
@@ -1301,11 +1309,11 @@ APL.Builders["Evolve"] = function(shared)
         logger = shared.Logger
         anti = shared.Modules and shared.Modules.AntiDetect
         remotes = {
-            evolve = findRemote({ "Evolve", "EvolveUnit" }),
-            starUp = findRemote({ "StarUp", "Star" }),
+            evolve = findRemote({ "Awaken", "Awakening", "Evolve" }),
+            starUp = findRemote({ "Grade", "StarUp", "GradeUp" }),
             bond = findRemote({ "Bond" }),
             craft = findRemote({ "Craft", "Medal" }),
-            gearUpgrade = findRemote({ "GearUpgrade", "UpgradeGear" }),
+            gearUpgrade = findRemote({ "GearUpgrade", "UpgradeGear", "Reforge" }),
         }
         for key, remote in pairs(remotes) do
             if remote then
@@ -1314,7 +1322,7 @@ APL.Builders["Evolve"] = function(shared)
         end
     end
 
-    -- Автоэволюция: доступные юниты эволюционируют, если хватает ресурсов.
+    -- Авто-пробуждение: юниты на 60+ ур. получают Awakening, если хватает ресурсов.
     function Evolve.Process()
         local cfg = shared.ConfigData
         local count = 0
@@ -1333,12 +1341,12 @@ APL.Builders["Evolve"] = function(shared)
             end
         end
         if count > 0 and logger then
-            logger.Info("Evolve", "эволюция: попыток " .. count)
+            logger.Info("Evolve", "пробуждение: попыток " .. count)
         end
         return count
     end
 
-    -- Переработка в медали: KeepGems/KeepOre соблюдаются.
+    -- Медалей в Update 5 нет; remote ищется на случай возврата механики.
     function Evolve.CraftMedals()
         local cfg = shared.ConfigData
         if not (cfg.Evolve.CraftMedals and remotes.craft) then
@@ -1354,7 +1362,7 @@ APL.Builders["Evolve"] = function(shared)
         return ok and 1 or 0
     end
 
-    -- Авто-звёзды.
+    -- Grades: дубликаты -> +8% HP/ATK за степень, до 5.
     function Evolve.StarUp()
         local cfg = shared.ConfigData
         if not (cfg.Evolve.StarUp and remotes.starUp) then
@@ -1373,12 +1381,12 @@ APL.Builders["Evolve"] = function(shared)
             end
         end
         if count > 0 and logger then
-            logger.Info("Evolve", "звёзды: попыток " .. count)
+            logger.Info("Evolve", "grades: попыток " .. count)
         end
         return count
     end
 
-    -- Авто-бонды всем юнитам до BondLevel.
+    -- Бондов в игре нет; оставлено на случай возврата механики.
     function Evolve.BondAll()
         local cfg = shared.ConfigData
         if not (cfg.Evolve.BondAll and remotes.bond) then
@@ -1402,7 +1410,7 @@ APL.Builders["Evolve"] = function(shared)
         return count
     end
 
-    -- Апгрейд гира: сортировка по Power, приоритет GearStat.
+    -- Апгрейд гира: сортировка по Power, приоритет atk.
     function Evolve.UpgradeGear()
         local cfg = shared.ConfigData
         if not (cfg.Evolve.AutoUpgradeGear and remotes.gearUpgrade) then
@@ -1431,7 +1439,6 @@ APL.Builders["Evolve"] = function(shared)
 
     return Evolve
 end
-
 
 -- MODULE: Crests
 -- Гербовые жетоны: авто-крутки до тира Secret с резервом жетонов.
@@ -1567,7 +1574,6 @@ APL.Builders["Crests"] = function(shared)
     return Crests
 end
 
-
 -- MODULE: Daily
 -- Ежедневки: клеймы и миссии раз в N минут, а не в лоб.
 
@@ -1597,6 +1603,7 @@ APL.Builders["Daily"] = function(shared)
         remotes = {
             claim = findRemote({ "DailyClaim", "ClaimDaily", "Claim" }),
             missions = findRemote({ "Mission", "Quest", "QuestClaim" }),
+            redeem = findRemote({ "Redeem", "RedeemCode", "Code" }),
         }
         for k, v in pairs(remotes) do
             if v then
@@ -1643,6 +1650,52 @@ APL.Builders["Daily"] = function(shared)
         return count
     end
 
+    -- Редим кодов: одноразовые, после перезапуска не повторяем (State.Redeemed).
+    -- Коды требуют 25 уровень (факт игры): до 25 не трогаем - иначе сервер отклонит.
+    function Daily.RedeemCodes()
+        local cfg = shared.ConfigData
+        if not (cfg and cfg.Daily.AutoRedeem and remotes.redeem) then
+            return 0
+        end
+        local lp = game:GetService("Players").LocalPlayer
+        local level = 0
+        pcall(function()
+            local ls = lp:FindFirstChild("leaderstats")
+            local lv = ls and (ls:FindFirstChild("Level")
+                or ls:FindFirstChild(cfg.Patch.LevelStatName))
+            if type(lv) == "number" then
+                level = lv
+            elseif typeof(lv) == "Instance" and lv:IsA("NumberValue") then
+                level = lv.Value
+            else
+                level = tonumber(lp:GetAttribute("Level")
+                    or lp:GetAttribute(cfg.Patch.LevelStatName)) or 0
+            end
+        end)
+        if level < 25 then
+            return 0 -- рано: подрастём - коды подхватятся в следующем цикле
+        end
+        shared.State.Redeemed = shared.State.Redeemed or {}
+        local count = 0
+        for _, code in ipairs(cfg.Daily.Codes or {}) do
+            if type(code) == "string" and code ~= "" and not shared.State.Redeemed[code] then
+                if anti then
+                    anti.Jitter(nil)
+                end
+                local ok = anti and anti.SafeFire(remotes.redeem, code) or false
+                -- remote молчит: код не засчитываем (последует retry в след. цикле)
+                if ok then
+                    shared.State.Redeemed[code] = os.date("%Y-%m-%d")
+                    count = count + 1
+                end
+            end
+        end
+        if count > 0 and logger then
+            logger.Info("Daily", "коды: за-редимлено " .. count)
+        end
+        return count
+    end
+
     -- Проверка "по расписанию": раз в час, не в каждом цикле фарма.
     function Daily.Run()
         local now = os.time()
@@ -1654,12 +1707,12 @@ APL.Builders["Daily"] = function(shared)
         local results = 0
         pcall(Daily.Claim)
         results = results + Daily.Missions()
+        results = results + Daily.RedeemCodes()
         return results
     end
 
     return Daily
 end
-
 
 -- MODULE: Farm
 -- Приоритетный цикл фарма: мировой босс -> рейды -> бесконечный -> стадия 13-5.
@@ -1688,6 +1741,9 @@ APL.Builders["Farm"] = function(shared)
     local remotes = {}
 
     local TARGET_TIMEOUT = 30 -- секунд на поиск цели, потом следующий пункт очереди
+
+    -- кулдауны "недоступных" режимов: не дёргать remote 30 с после неудачи
+    local cooldowns = {}
 
     local function findRemote(patterns)
         return shared.Util.findRemote(patterns)
@@ -1779,25 +1835,17 @@ APL.Builders["Farm"] = function(shared)
         end
     end
 
-    -- ================= 1. МИРОВОЙ БОСС =================
+    -- ================= 1. МИРОВОЙ БОСС (Abyssal Devil) =================
+    -- World Boss — кнопка в меню: физической модели босса в workspace нет.
+    -- Remote-проверка доступности (если есть) + попытки боя; недоступен - кулдаун 10 мин.
 
-    -- Есть ли живой босс на карте (модель с Humanoid).
-    local function findWorldBoss()
-        local boss = nil
-        pcall(function()
-            for _, obj in ipairs(workspace:GetDescendants()) do
-                if obj:IsA("Model") and obj:FindFirstChild("Humanoid")
-                    and obj.Name:find("Boss") then
-                    local hrp = obj:FindFirstChild("HumanoidRootPart")
-                        or obj.PrimaryPart
-                    if hrp and obj.Humanoid.Health > 0 then
-                        boss = obj
-                        break
-                    end
-                end
-            end
-        end)
-        return boss
+    local function bossAvailable()
+        local probe = findRemote({ "BossStatus", "WorldBossStatus", "CanFightBoss", "BossActive" })
+        if not probe then
+            return true -- статус-remote нет: просто пробуем, промах = кулдаун
+        end
+        local ok = anti and anti.SafeFire(probe)
+        return ok ~= nil and ok ~= false
     end
 
     function Farm.WorldBoss()
@@ -1805,21 +1853,9 @@ APL.Builders["Farm"] = function(shared)
         if not remotes.worldBoss then
             return false
         end
-        -- 30 секунд на поиск босса; нет - следующий пункт очереди
-        local boss
-        local deadline = tick() + TARGET_TIMEOUT
-        while tick() < deadline and not boss do
-            boss = findWorldBoss()
-            if not boss then
-                if anti then
-                    anti.Wait(2)
-                else
-                    task.wait(2)
-                end
-            end
-        end
-        if not boss then
-            logger.Info("Farm", "мировой босс не найден за 30 с - следующий пункт")
+        if not bossAvailable() then
+            cooldowns.WorldBoss = tick() + 600
+            logger.Info("Farm", "мировой босс недоступен (статус) - кулдаун 10 мин")
             return false
         end
         local counters = shared.State.DayCounters
@@ -1832,6 +1868,7 @@ APL.Builders["Farm"] = function(shared)
             anti.Jitter()
             if not anti.SafeFire(remotes.worldBoss) then
                 logger.Warn("Farm", "мировой босс: remote молчит - выходим из цикла")
+                cooldowns.WorldBoss = tick() + 600
                 break
             end
             done = done + 1
@@ -1840,10 +1877,6 @@ APL.Builders["Farm"] = function(shared)
                 ui.IncCounter("WorldBoss")
             end
             WaitForEndOfBattle(120)
-            if not findWorldBoss() then
-                -- босс умер/исчез: не дёргаем remote впустую
-                break
-            end
         end
         if done > 0 then
             logger.Info("Farm", "мировой босс: " .. done .. " боёв")
@@ -1858,12 +1891,16 @@ APL.Builders["Farm"] = function(shared)
         if not remotes.raid then
             return false
         end
+        if cooldowns.Raids and tick() < cooldowns.Raids then
+            return false
+        end
         local counters = shared.State.DayCounters
         local done = counters.Raids or 0
         if done >= cfg.Farm.RaidLimit then
             return false
         end
-        -- приоритет боссов: Arsenal Horror -> Siege Golem -> Twin Devils
+        -- приоритет боссов: Owl Empress -> Siege Golem -> Gun Devil (Update 5)
+        local startedAny = false
         for _, bossName in ipairs(cfg.Farm.BossPriority) do
             if paused() or shared.State.Stopped then
                 break
@@ -1887,13 +1924,19 @@ APL.Builders["Farm"] = function(shared)
                 WaitForEndOfBattle(180)
                 done = done + 1
                 counters.Raids = done
+                startedAny = true
                 if ui then
                     ui.IncCounter("Raids")
                 end
                 anti.Wait(2)
             end
         end
-        return true
+        -- ни один рейд не стартовал: у аккаунта, скорее всего, нет доступа - кулдаун 10 мин
+        if not startedAny then
+            cooldowns.Raids = tick() + 600
+            logger.Info("Farm", "рейды не стартовали - кулдаун 10 мин")
+        end
+        return startedAny
     end
 
     -- ================= 3. БЕСКОНЕЧНЫЙ РЕЖИМ =================
@@ -1901,6 +1944,9 @@ APL.Builders["Farm"] = function(shared)
     function Farm.Infinite()
         local cfg = shared.ConfigData
         if not (cfg.Farm.InfiniteLoop and remotes.infinite) then
+            return false
+        end
+        if cooldowns.Infinite and tick() < cooldowns.Infinite then
             return false
         end
         local counters = shared.State.DayCounters
@@ -1912,6 +1958,7 @@ APL.Builders["Farm"] = function(shared)
             anti.Jitter()
             if not anti.SafeFire(remotes.infinite) then
                 logger.Warn("Farm", "бесконечный: remote молчит - выходим")
+                cooldowns.Infinite = tick() + 600
                 break
             end
             rounds = rounds + 1
@@ -1955,6 +2002,10 @@ APL.Builders["Farm"] = function(shared)
         if not remotes.stage then
             return false
         end
+        -- если ранее поймали "стадия недоступна" - работаем на 1-1 (есть у всех)
+        if shared.State.StageFallback then
+            stage = shared.State.StageFallback
+        end
         local target = stage or cfg.Farm.FallbackStage
         local counters = shared.State.DayCounters
         local rounds = 0
@@ -1965,6 +2016,11 @@ APL.Builders["Farm"] = function(shared)
             anti.Jitter()
             if not anti.SafeFire(remotes.stage, target) then
                 logger.Warn("Farm", "стадия " .. target .. ": remote молчит, пауза")
+                -- стадия недоступна (не пройдена история?) -> фолбэк на 1-1
+                if target ~= "1-1" then
+                    logger.Info("Farm", "стадия " .. target .. " недоступна - фолбэк 1-1")
+                    shared.State.StageFallback = "1-1"
+                end
                 anti.Wait(10)
                 break
             end
@@ -2026,20 +2082,24 @@ APL.Builders["Farm"] = function(shared)
     local function pickActivity()
         local cfg = shared.ConfigData
         local counters = shared.State.DayCounters
+        local now = tick()
         -- 1. мировой босс
-        if remotes.worldBoss and (counters.WorldBoss or 0) < cfg.Farm.WorldBossFights then
+        if remotes.worldBoss and (counters.WorldBoss or 0) < cfg.Farm.WorldBossFights
+            and (not cooldowns.WorldBoss or now >= cooldowns.WorldBoss) then
             return "WorldBoss"
         end
         -- 2. рейды (лимит на день)
-        if remotes.raid and (counters.Raids or 0) < cfg.Farm.RaidLimit then
+        if remotes.raid and (counters.Raids or 0) < cfg.Farm.RaidLimit
+            and (not cooldowns.Raids or now >= cooldowns.Raids) then
             return "Raids"
         end
         -- 3. бесконечный режим (дневная пачка исчерпана -> фолбэк)
         if remotes.infinite and cfg.Farm.InfiniteLoop
-            and (counters.Infinite or 0) < cfg.Farm.FightsPerStage then
+            and (counters.Infinite or 0) < cfg.Farm.FightsPerStage
+            and (not cooldowns.Infinite or now >= cooldowns.Infinite) then
             return "Infinite"
         end
-        -- 4. фолбэк: стадия 13-5
+        -- 4. фолбэк: стадия
         if remotes.stage then
             return "Stage"
         end
@@ -2157,7 +2217,6 @@ APL.Builders["Farm"] = function(shared)
 
     return Farm
 end
-
 
 -- MODULE: Trade
 -- Слив лута на приёмник через Exchange: контроль 25 уровня, верификация после сделки.
@@ -2411,7 +2470,6 @@ APL.Builders["Trade"] = function(shared)
 
     return Trade
 end
-
 
 -- MODULE: Main
 -- Точка входа: bootstrap, загрузка модулей, инициализация, надзиратель.
@@ -2693,5 +2751,4 @@ while true do
         APL.SaveState()
     end
 end
-
 
