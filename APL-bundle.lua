@@ -130,7 +130,7 @@ APL.Builders["Config"] = function(shared)
             RequeueOnTeleport = true, -- перезапуск после серверных телепортов (файлы должны лежать в APL/)
         },
         AntiDetect = {
-            BattleSpeed = 10,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
+            BattleSpeed = 3,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
             ClickJitter = { Min = 80, Max = 350 }, -- разброс (мс) перед каждым fire*-вызовом
             TeleportStep = 12,                    -- studs за один шаг телепорта (рандомизируется 10-16)
             RandomizePerAccount = true,           -- у каждого аккаунта свои speed/лимиты/порядок
@@ -1772,6 +1772,30 @@ APL.Builders["Farm"] = function(shared)
         if not next(remotes) then
             logger.Warn("Farm", "боевые remote не найдены — после патча проверить Patch-константы")
         end
+
+        -- лог всех remote для отладки: ищем реальные имена в игре
+        pcall(function()
+            local rs = game:GetService("ReplicatedStorage")
+            local count = 0
+            for _, inst in ipairs(rs:GetDescendants()) do
+                if inst.ClassName == "RemoteEvent" or inst.ClassName == "RemoteFunction" then
+                    logger.Info("Farm", "REMOTE: " .. inst:GetFullName() .. " [" .. inst.ClassName .. "]")
+                    count = count + 1
+                end
+            end
+            logger.Info("Farm", "всего remote в ReplicatedStorage: " .. count)
+        end)
+
+        -- тест скорости: проверяем, работает ли remote для BattleSpeed
+        pcall(function()
+            if remotes.speed then
+                logger.Info("Farm", "тест скорости: remote найден, отправка 10")
+                local ok = anti.SafeFire(remotes.speed, 10)
+                logger.Info("Farm", "тест скорости: результат " .. tostring(ok))
+            else
+                logger.Warn("Farm", "remote для скорости НЕ НАЙДЕН")
+            end
+        end)
     end
 
     -- ================= ОБЩЕЕ: ПАУЗА, ОЖИДАНИЕ БОЯ =================
