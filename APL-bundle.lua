@@ -130,7 +130,7 @@ APL.Builders["Config"] = function(shared)
             RequeueOnTeleport = true, -- перезапуск после серверных телепортов (файлы должны лежать в APL/)
         },
         AntiDetect = {
-            BattleSpeed = 10,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
+            BattleSpeed = 3,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
             ClickJitter = { Min = 80, Max = 350 }, -- разброс (мс) перед каждым fire*-вызовом
             TeleportStep = 12,                    -- studs за один шаг телепорта (рандомизируется 10-16)
             RandomizePerAccount = true,           -- у каждого аккаунта свои speed/лимиты/порядок
@@ -1786,29 +1786,56 @@ APL.Builders["Farm"] = function(shared)
             logger.Info("Farm", "всего remote в ReplicatedStorage: " .. count)
         end)
 
-        -- тест скорости: проверяем, работает ли remote для BattleSpeed
+        -- зонд скорости: перебираем варианты, пока не найдём рабочий формат
         pcall(function()
-            if remotes.speed then
-                logger.Info("Farm", "тест скорости: remote найден, отправка 10")
-                local ok = anti.SafeFire(remotes.speed, 10)
-                logger.Info("Farm", "тест скорости: результат " .. tostring(ok))
-
-                -- проверка ответа: читаем текущую скорость через InvokeServer
-                local ok2, current = pcall(function()
-                    return remotes.speed:InvokeServer()
-                end)
-                logger.Info("Farm", "тест скорости: текущая скорость = " .. tostring(current))
-            else
+            local speedRemote = remotes.speed
+            if not speedRemote then
                 logger.Warn("Farm", "remote для скорости НЕ НАЙДЕН")
+                return
             end
+            local variants = {
+                { args = { 10 }, label = "просто 10" },
+                { args = { "BattleSpeed", 10 }, label = "ключ+значение" },
+                { args = { { BattleSpeed = 10 } }, label = "таблица BattleSpeed=10" },
+                { args = { "Speed", 10 }, label = "ключ+значение (Speed)" },
+                { args = { "BattleSpeed" }, label = "только ключ" },
+            }
+            for i, v in ipairs(variants) do
+                local ok, result = pcall(function()
+                    return speedRemote:InvokeServer(table.unpack(v.args))
+                end)
+                logger.Info("Farm", "зонд скорости #" .. i .. " (" .. v.label .. "): "
+                    .. tostring(ok) .. " | ответ: " .. tostring(result))
+            end
+            -- чтение текущего значения: без аргументов
+            local ok2, current = pcall(function()
+                return speedRemote:InvokeServer()
+            end)
+            logger.Info("Farm", "текущая скорость (чтение): " .. tostring(ok2) .. " | " .. tostring(current))
         end)
-        -- тест Setting: игра может ставить скорость через событие настроек
+        -- Setting-событие: игра может ставить скорость через настройки
         pcall(function()
             local setting = findRemote({ "Setting" })
             if setting then
-                logger.Info("Farm", "тест Setting: remote найден, отправка {BattleSpeed=10}")
+                logger.Info("Farm", "тест Setting: отправка {BattleSpeed=10}")
                 local ok = anti.SafeFire(setting, { BattleSpeed = 10 })
                 logger.Info("Farm", "тест Setting: результат " .. tostring(ok))
+            end
+        end)
+        -- поиск кнопок скорости в PlayerGui: игра может ставить скорость кликом
+        pcall(function()
+            local lp = game:GetService("Players").LocalPlayer
+            local found = 0
+            for _, inst in ipairs(lp.PlayerGui:GetDescendants()) do
+                local name = inst.Name:lower()
+                if name:find("speed") or name:find("x2") or name:find("x3") then
+                    logger.Info("Farm", "UI скорость: " .. inst:GetFullName()
+                        .. " [" .. inst.ClassName .. "]")
+                    found = found + 1
+                    if found >= 10 then
+                        break
+                    end
+                end
             end
         end)
     end
