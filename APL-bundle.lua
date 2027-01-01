@@ -130,7 +130,7 @@ APL.Builders["Config"] = function(shared)
             RequeueOnTeleport = true, -- перезапуск после серверных телепортов (файлы должны лежать в APL/)
         },
         AntiDetect = {
-            BattleSpeed = 3,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
+            BattleSpeed = 10,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
             ClickJitter = { Min = 80, Max = 350 }, -- разброс (мс) перед каждым fire*-вызовом
             TeleportStep = 12,                    -- studs за один шаг телепорта (рандомизируется 10-16)
             RandomizePerAccount = true,           -- у каждого аккаунта свои speed/лимиты/порядок
