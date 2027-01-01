@@ -130,7 +130,7 @@ APL.Builders["Config"] = function(shared)
             RequeueOnTeleport = true, -- перезапуск после серверных телепортов (файлы должны лежать в APL/)
         },
         AntiDetect = {
-            BattleSpeed = 10,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
+            BattleSpeed = 3,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
             ClickJitter = { Min = 80, Max = 350 }, -- разброс (мс) перед каждым fire*-вызовом
             TeleportStep = 12,                    -- studs за один шаг телепорта (рандомизируется 10-16)
             RandomizePerAccount = true,           -- у каждого аккаунта свои speed/лимиты/порядок
@@ -1859,6 +1859,19 @@ APL.Builders["Farm"] = function(shared)
         end
         local speed = shared.ConfigData.AntiDetect.BattleSpeed
         anti.SafeFire(remotes.speed, speed)
+
+        -- клик по UI-кнопке скорости: игра применяет скорость через HUD.Speed
+        pcall(function()
+            local lp = Players.LocalPlayer
+            local hud = lp.PlayerGui:FindFirstChild("RollBrawl")
+                and lp.PlayerGui.RollBrawl:FindFirstChild("HUD")
+            if hud then
+                local speedBtn = hud:FindFirstChild("Speed")
+                if speedBtn and speedBtn:IsA("ImageButton") then
+                    speedBtn.MouseButton1Click:Fire()
+                end
+            end
+        end)
     end
 
     -- Есть ли маркер активного боя (окно боя / волна).
