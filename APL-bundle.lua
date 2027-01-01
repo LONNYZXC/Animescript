@@ -1792,6 +1792,11 @@ APL.Builders["Farm"] = function(shared)
                 logger.Info("Farm", "тест скорости: remote найден, отправка 10")
                 local ok = anti.SafeFire(remotes.speed, 10)
                 logger.Info("Farm", "тест скорости: результат " .. tostring(ok))
+
+                -- второй тест: без аргументов
+                logger.Info("Farm", "тест скорости 2: отправка без аргументов")
+                local ok2 = anti.SafeFire(remotes.speed)
+                logger.Info("Farm", "тест скорости 2: результат " .. tostring(ok2))
             else
                 logger.Warn("Farm", "remote для скорости НЕ НАЙДЕН")
             end
