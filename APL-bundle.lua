@@ -130,7 +130,7 @@ APL.Builders["Config"] = function(shared)
             RequeueOnTeleport = true, -- перезапуск после серверных телепортов (файлы должны лежать в APL/)
         },
         AntiDetect = {
-            BattleSpeed = 10,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
+            BattleSpeed = 3,                       -- 2-3 выглядит живо; при 10 скрипт сам добавит компенсирующие паузы
             ClickJitter = { Min = 80, Max = 350 }, -- разброс (мс) перед каждым fire*-вызовом
             TeleportStep = 12,                    -- studs за один шаг телепорта (рандомизируется 10-16)
             RandomizePerAccount = true,           -- у каждого аккаунта свои speed/лимиты/порядок
@@ -2705,7 +2705,7 @@ else
     warn("[APL] AntiDetect не собрался")
 end
 
-for _, name in ipairs({ "UI", "Party", "Evolve", "Crests", "Daily", "Trade" }) do
+for _, name in ipairs({ "UI", "Party", "Evolve", "Crests", "Daily", "Trade", "Farm" }) do
     local mod = APL.Modules[name]
     if mod and type(mod.Init) == "function" then
         pcall(mod.Init)
